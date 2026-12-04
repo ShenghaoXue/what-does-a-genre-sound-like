@@ -27,3 +27,111 @@ $section-headings-color: #075e54;
     padding: 1.5rem 1rem;
   }
 }
+
+.report-lede {
+  padding: 1.15rem 1.35rem;
+  border-left: 4px solid #075e54;
+  background: #f0f7f5;
+  font-size: 1.12rem;
+  line-height: 1.65;
+}
+
+.report-lede p {
+  margin: 0;
+}
+
+.report-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  padding: 1rem 0 1.5rem;
+  margin: 1rem 0 2rem;
+  border-bottom: 1px solid #dce5e3;
+}
+
+.report-nav a {
+  font-size: .95rem;
+  font-weight: 600;
+}
+
+.main-content h2 {
+  padding-top: .5rem;
+  margin-top: 3rem;
+  scroll-margin-top: 1rem;
+}
+
+.main-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
+.main-content table th {
+  background: #edf5f3;
+  color: #16365d;
+}
+
+.main-content table th,
+.main-content table td {
+  min-width: 5rem;
+  padding: .65rem .8rem;
+  vertical-align: top;
+}
+
+.main-content table code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.figure-scroll {
+  overflow-x: auto;
+  width: 100%;
+  margin: 1.25rem 0 0;
+  border: 1px solid #e1e8e6;
+  border-radius: .35rem;
+  background: #fff;
+}
+
+.figure-scroll iframe {
+  display: block;
+  border: 0;
+}
+
+.standard-figure iframe {
+  min-width: 620px;
+}
+
+.wide-figure iframe {
+  min-width: 1100px;
+}
+
+.figure-link {
+  margin: .35rem 0 1.2rem;
+  font-size: .85rem;
+}
+
+.main-content details {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid #dce5e3;
+  border-radius: .35rem;
+}
+
+.main-content summary {
+  color: #075e54;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media screen and (max-width: 42em) {
+  .report-lede {
+    padding: 1rem;
+    font-size: 1rem;
+  }
+
+  .main-content table {
+    font-size: .85rem;
+  }
+}
