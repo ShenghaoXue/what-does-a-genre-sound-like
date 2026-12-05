@@ -101,6 +101,17 @@ summary:focus-visible,
   text-wrap: balance;
 }
 
+.project-subtitle {
+  max-width: 48ch;
+  margin: .75rem 0 0;
+  color: var(--report-heading);
+  font-family: "Manrope", Arial, sans-serif;
+  font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
 .project-tagline {
   margin: 1.35rem 0 0;
   color: var(--report-heading);
