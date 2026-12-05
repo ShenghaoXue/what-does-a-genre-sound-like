@@ -5,10 +5,6 @@ permalink: /
 
 # The Shape of Sound: What Audio Features Reveal About Music Genres
 
-<div class="report-lede" markdown="1">
-Acousticness, rhythm, and intensity carry a recognizable genre signature, but the boundaries overlap. Across five selected genres, an audio-descriptor classifier reached **0.8182 macro-F1**, compared with **0.5498** for a two-feature baseline on the same 936 test tracks. The analysis below explains those patterns, the data cleaning behind them, and the limits of that comparison.
-</div>
-
 <nav class="report-nav" aria-label="Report sections">
 <a href="#introduction">Introduction</a>
 <a href="#data-cleaning-and-exploratory-data-analysis">Cleaning &amp; EDA</a>
@@ -22,70 +18,140 @@ Acousticness, rhythm, and intensity carry a recognizable genre signature, but th
 
 ## Introduction
 
-**Which audio characteristics distinguish classical, hip-hop, jazz, metal, and pop, and how accurately can those characteristics classify an unseen track?** Understanding both separation and overlap can help organize music catalogs and show what genre labels capture about a recording.
+The [adapted Spotify dataset](https://dsc80.com/proj04/project4-music/) contains **114,000 records and 21 data columns**, spanning 114 genre labels. A source row is a genre-labeled record, not necessarily a distinct recording. The five selected genres contain **5,000 records representing 4,795 track IDs**; cleaning leaves **4,676 unique tracks**.
+
+**Potential Research Questions:** 
+
+- Are shorter songs more popular, and does that relationship differ by genre?
+
+- To what extent are audio characteristics distinct across different music genres?
+
+- Are songs in a major key “happier” than songs in a minor key?
+
+- Does higher energy mean greater danceability across all genres?
+
+- Do explicit songs have a recognizable audio profile without examining their lyrics?
+
+- Are collaborations more popular than solo-artist tracks?
+
+- Does artist reach explain popularity better than a song’s audio characteristics?
+
+
+**Selected Research question:** 
+
+Which audio characteristics distinguish classical, hip-hop, jazz, metal, and pop, and how accurately can those characteristics classify an unseen track into one of these five genres?
 
 These five genres offer contrasts in instrumentation, rhythm, vocal content, and production. Those associations motivate investigation rather than define every song. We keep the exact five labels separate. Hip-hop and pop can overlap in vocals and dance rhythms, but merging them would erase the distinction we want to investigate. Classical and jazz can share acoustic instrumentation while differing in musical traditions and performance practices, so shared descriptors do not justify combining their labels. We do not split any genre into subgenres: the selected table provides no consistent subgenre labels to support such a change. Removing tracks with conflicting selected labels is an observation-cleaning rule, distinct from merging or splitting the genre classes.
 
-The [adapted Spotify dataset](https://dsc80.com/proj04/project4-music/) derives from Spotify Web API data and a Kaggle collection, with additional modifications. The file downloaded on November 19, 2026 contains **114,000 records, 22 columns, and 89,741 distinct track IDs**, spanning 114 genre labels. Our five labels contain **5,000 records representing 4,795 IDs**. Cleaning yields **4,676 unique tracks**: 916 classical, 889 hip-hop, 989 jazz, 992 metal, and 890 pop. EDA uses all **4,676 cleaned tracks**. After EDA, the fixed split assigns **3,740 train tracks** to statistical tests and model development and **936 test tracks** to evaluation.
+**Variable Definitions**
 
-A source row is a genre-labeled record, not necessarily a distinct recording. The source has exactly 1,000 records per genre and is not documented as a random Spotify sample. Our conclusions concern tracks with an unambiguous label among the selected five in this dataset; a retained track can still have labels outside that selection. Excluding crossover tracks can make classification easier. Unique tracks may share artists, so unseen-track performance is not unseen-artist performance.
-
-The main audio variables are algorithmic estimates, not direct listener judgments. Definitions follow the [dataset's column descriptions](https://dsc80.com/proj04/project4-music/).
-
-| Column | Units or range | What it describes |
+| Column | Scale or units | Meaning |
 | --- | --- | --- |
-| `energy` | 0–1 | Intensity and activity |
-| `acousticness` | 0–1 | Confidence in an acoustic sound |
-| `danceability` | 0–1 | Rhythmic suitability for dancing |
-| `instrumentalness` | 0–1 | Estimated absence of vocals |
-| `speechiness` | 0–1 | Spoken-word content |
-| `loudness` | dB, typically −60 to 0 | Average track loudness |
-| `tempo` | Beats per minute (BPM) | Estimated beat rate |
-| `liveness` | 0–1 | Evidence of an audience in the recording |
-| `valence` | 0–1 | Estimated musical positivity |
-
-`track_genre` is the response. `track_id` supports duplicate detection and split membership; `popularity` (0–100) is retained only for the subgroup audit. Neither is a predictor.
+| `track_id` | N/A | Spotify's unique identifier for the track. |
+| `artists` | N/A | Artist name(s); multiple artists are separated by semicolons. |
+| `album_name` | N/A | Name of the album. |
+| `track_name` | N/A | Name of the track. |
+| `popularity` | 0–100 | Spotify popularity score based on total plays and their recency; higher values mean greater popularity. |
+| `duration_ms` | milliseconds (ms) | Duration of the track. |
+| `release_date` | N/A | Track release date; format may be `YYYY-MM-DD`, `YYYY-MM`, or `YYYY`. |
+| `explicit` | N/A | Whether the track contains explicit content: `True` or `False`. |
+| `danceability` | 0–1 | Estimated suitability for dancing from rhythmic properties. |
+| `energy` | 0–1 | Estimated intensity and activity. |
+| `key` | N/A | Musical key encoded as pitch classes: 0 = C, 1 = C♯, …, 11 = B; −1 means no key was detected. |
+| `loudness` | decibels (dB) | Average track loudness, typically −60 to 0 dB. |
+| `mode` | N/A | Musical mode: 1 = major and 0 = minor. |
+| `speechiness` | 0–1 | Strength of spoken-word content. |
+| `acousticness` | 0–1 | Confidence in an acoustic sound. |
+| `instrumentalness` | 0–1 | Estimated absence of vocal content. |
+| `liveness` | 0–1 | Evidence of an audience in the recording. |
+| `valence` | 0–1 | Estimated musical positivity. |
+| `tempo` | beats per minute (BPM) | Estimated beat rate; unavailable values remain missing. |
+| `time_signature` | beats per measure | Estimated number of beats per measure, typically 3 or 4; zero is treated as unavailable. |
+| `track_genre` | N/A | Genre label assigned to the track. |
 
 ## Data Cleaning and Exploratory Data Analysis
 
-### One track, one selected label
+We see that the raw dataset contains **114 unique genre labels** with exactly **1000 records** per label.
 
-We first filter to the five exact genre labels and inspect every source column, including unused metadata. We remove all **238 records belonging to 119 IDs with multiple selected labels**: 102 hip-hop/pop pairs, 10 classical/jazz, 6 classical/metal, and 1 classical/pop. We do not choose a label according to model performance.
+We will focus on the following **5** genres for further analysis:
 
-The remaining 4,762 rows represent 4,676 tracks. All observed audio values and labels agree within repeated IDs, so we reconcile **86 repeated records**. Metadata comes from the first source row deterministically; 72 IDs have conflicting release dates, which remain unused. A sole observed tempo can be recovered from another record for the same track. This recovers **12 measurements**, reducing first-record tempo nulls from 1,032 to 1,020 before sentinel handling.
+1. Classical
 
-| Stage | Records / tracks | Effect |
-| --- | ---: | --- |
-| Full source | 114,000 records | 114 genre labels |
-| Five selected genres | 5,000 records | 4,795 distinct track IDs |
-| Remove ambiguous selected labels | 4,762 records | Exclude 119 IDs / 238 rows |
-| Reconcile duplicates | 4,676 tracks | Collapse 86 repeated records |
-| Fixed train partition | 3,740 tracks | Statistical tests and model development after EDA |
-| Fixed test partition | 936 tracks | Same IDs for both model evaluations |
+2. Hip-hop
 
-Zero beats per minute and zero beats per measure are not usable tempo or meter measurements. Both occur on one jazz track; we convert them to missing. There are no `key == -1` sentinels in this cohort. Legitimate zeros in the bounded descriptors remain unchanged, including zero instrumentalness. The resulting cohort has **1,021 missing tempos and one missing time signature**. We retain the raw data and metadata audit view and do not impute values for EDA.
+3. Jazz
 
-### Formats and the no-join decision
+4. Metal
 
-IDs and genres are text, with exact matching; the nine audio descriptors already import as numeric floating-point values, so additional numeric parsing is unnecessary. Popularity is an integer score. Key and mode are nominal category codes, not continuous measurements. Time signature becomes floating-point after its zero sentinel is replaced by a null. No rescaling or date conversion is needed for the analysis.
+5. Pop
 
-We leave unused release-date strings in their varying original precision and unused semicolon-separated artist strings unparsed. We do **not join `artists.csv`**: the audio-only question needs neither identity nor artist genre tags, names need not be unique matching keys, and no join is needed to measure the predictors. Thus no unmatched-join policy or join-induced row multiplication enters this cohort. This also avoids using artist genres to reveal the target label.
+Each of the five selected genres contributes 1,000 records, but a track can appear more than once. We want **one track with one genre label per row**.
 
-All feature summaries and EDA plots below use the full cleaned cohort of **4,676 tracks**, before the train/test split.
+1. **Remove conflicting genre labels:** 119 track IDs appear under more than one selected genre. Excluding all 238 records for these IDs avoids choosing an arbitrary label and leaves **4,762 records**.
+2. **Keep the earliest release per track:** For each repeated `track_id`, keep the entire record with the earliest `release_date`. This removes 86 extra records and leaves **4,676 unique tracks**.
 
-### A view of the cleaned data
+Thus, **5,000 − 238 − 86 = 4,676**. Excluding tracks with multiple selected labels limits the analysis to this single-label cohort; the findings do not describe crossover tracks or all Spotify music.
 
-These are the first five cleaned records, with a readable subset of the cleaned columns. Missing tempo remains missing at this stage.
+| Stage                           |   rows |   unique_tracks |   rows_removed |
+|:--------------------------------|-------:|----------------:|---------------:|
+| Five selected genres            |   5000 |            4795 |              0 |
+| Remove conflicting genre labels |   4762 |            4676 |            238 |
+| Keep one row per track          |   4676 |            4676 |             86 |
 
-|   Row | Genre     |   Energy |   Acousticness |   Danceability | Tempo (BPM)   |
-|------:|:----------|---------:|---------------:|---------------:|:--------------|
-|     0 | classical |    0.268 |          0.593 |          0.643 | —             |
-|     1 | classical |    0.638 |          0.581 |          0.608 | 140.109       |
-|     2 | classical |    0.308 |          0.581 |          0.583 | 118.226       |
-|     3 | classical |    0.268 |          0.593 |          0.643 | —             |
-|     4 | classical |    0.562 |          0.584 |          0.642 | 149.82        |
+Release dates are parsed before choosing the earliest record: a year-only or year-and-month date uses the start of that year or month, and ties retain the first CSV row. Each retained row stays intact; missing values are not filled from later duplicates.
 
-### Distributions and genre contrasts
+Zero tempo and zero time signature are treated as unavailable; `key == -1` is also treated as missing. Legitimate zeros in the other audio descriptors remain unchanged. The audio columns are numeric, and IDs and genre labels are text. We do not join `artists.csv`: the audio-only predictors do not require artist metadata or artist genre tags.
+
+The table below previews the **4,676 cleaned tracks** used for EDA.
+
+|   Row | track_id               | track_genre   |   energy |   acousticness |   danceability |   instrumentalness |   speechiness |   loudness | tempo   |   liveness |   valence |   popularity |
+|------:|:-----------------------|:--------------|---------:|---------------:|---------------:|-------------------:|--------------:|-----------:|:--------|-----------:|----------:|-------------:|
+|     0 | 7wrYBASu0OoxoDErd4Edxd | classical     |    0.268 |          0.593 |          0.643 |              0     |         0.09  |    -15.073 | —       |      0.316 |     0.62  |           58 |
+|     1 | 7JGgKHHDgJCJkQCQxyHHdl | classical     |    0.638 |          0.581 |          0.608 |              0.017 |         0.029 |     -6.008 | 140.109 |      0.448 |     0.439 |           54 |
+|     2 | 3tp3ij9dtY3CacQgd1OvRf | classical     |    0.308 |          0.581 |          0.583 |              0.011 |         0.046 |    -18.303 | 118.226 |      0.257 |     0.241 |           59 |
+|     3 | 4Q7Q9bmbY5Lo7YamHngO4O | classical     |    0.268 |          0.593 |          0.643 |              0     |         0.09  |    -15.073 | —       |      0.316 |     0.62  |           62 |
+|     4 | 6APAPsBCutqTFJ9OFTbeCa | classical     |    0.562 |          0.584 |          0.642 |              0     |         0.061 |     -9.304 | 149.82  |      0.104 |     0.671 |           59 |
+
+### Grouped summaries on all cleaned tracks
+
+| Genre     |   tracks |   tempo_observed |   energy_median |   acousticness_median |   danceability_median |   instrumentalness_median |   speechiness_median |   loudness_median |   tempo_median |   liveness_median |   valence_median |
+|:----------|---------:|-----------------:|----------------:|----------------------:|----------------------:|--------------------------:|---------------------:|------------------:|---------------:|------------------:|-----------------:|
+| classical |      916 |              597 |           0.142 |                 0.973 |                 0.377 |                     0.862 |                0.043 |           -20.538 |        102.941 |             0.119 |            0.343 |
+| hip-hop   |      889 |              730 |           0.7   |                 0.121 |                 0.757 |                     0     |                0.095 |            -5.817 |        108.516 |             0.129 |            0.552 |
+| jazz      |      989 |              677 |           0.332 |                 0.787 |                 0.499 |                     0     |                0.039 |           -10.673 |        111.673 |             0.125 |            0.504 |
+| metal     |      992 |              896 |           0.89  |                 0.003 |                 0.472 |                     0     |                0.055 |            -4.986 |        126.756 |             0.144 |            0.402 |
+| pop       |      890 |              736 |           0.616 |                 0.3   |                 0.629 |                     0     |                0.047 |            -6.942 |        120.045 |             0.114 |            0.499 |
+
+<details markdown="1">
+<summary>Quartiles and pooled descriptive statistics</summary>
+
+| Genre     |   Quantile |   energy |   acousticness |   danceability |   instrumentalness |   speechiness |   loudness |   tempo |   liveness |   valence |
+|:----------|-----------:|---------:|---------------:|---------------:|-------------------:|--------------:|-----------:|--------:|-----------:|----------:|
+| classical |       0.25 |    0.054 |          0.919 |          0.284 |              0.135 |         0.037 |    -24.705 |  82.955 |      0.096 |     0.137 |
+| classical |       0.75 |    0.261 |          0.991 |          0.478 |              0.915 |         0.05  |    -15.271 | 130.088 |      0.181 |     0.585 |
+| hip-hop   |       0.25 |    0.566 |          0.046 |          0.677 |              0     |         0.058 |     -7.166 |  94.024 |      0.097 |     0.388 |
+| hip-hop   |       0.75 |    0.8   |          0.268 |          0.825 |              0     |         0.181 |     -4.457 | 138.364 |      0.252 |     0.731 |
+| jazz      |       0.25 |    0.21  |          0.652 |          0.422 |              0     |         0.033 |    -14.186 |  88.534 |      0.098 |     0.262 |
+| jazz      |       0.75 |    0.497 |          0.892 |          0.602 |              0.001 |         0.051 |     -8.318 | 131.18  |      0.199 |     0.683 |
+| metal     |       0.25 |    0.776 |          0     |          0.385 |              0     |         0.036 |     -6.45  | 103.026 |      0.098 |     0.252 |
+| metal     |       0.75 |    0.946 |          0.021 |          0.546 |              0.016 |         0.084 |     -3.867 | 149.018 |      0.266 |     0.558 |
+| pop       |       0.25 |    0.47  |          0.086 |          0.533 |              0     |         0.035 |     -8.73  |  95.055 |      0.094 |     0.338 |
+| pop       |       0.75 |    0.727 |          0.593 |          0.715 |              0     |         0.079 |     -5.12  | 147.06  |      0.178 |     0.685 |
+
+| Statistic   |   energy |   acousticness |
+|:------------|---------:|---------------:|
+| count       | 4676     |       4676     |
+| mean        |    0.535 |          0.444 |
+| std         |    0.289 |          0.388 |
+| min         |    0.001 |          0     |
+| 25%         |    0.287 |          0.037 |
+| 50%         |    0.564 |          0.369 |
+| 75%         |    0.781 |          0.85  |
+| max         |    0.998 |          0.996 |
+
+</details>
+
+### Univariate distributions
 
 Hover over plots for values and use the Plotly controls to zoom. On narrow screens, wide figures and tables can be scrolled horizontally; each figure also has a full-page link.
 
@@ -94,270 +160,476 @@ Hover over plots for values and use the Plotly controls to zoom. On narrow scree
 </div>
 <p class="figure-link"><a href="{{ '/assets/energy-distribution.html' | relative_url }}">Open interactive figure</a></p>
 
-Energy spans almost the full scale: 1,076 tracks exceed 0.8, compared with 842 at or below 0.2. This pooled distribution mixes quiet and intense recordings, so genre-specific comparisons help explain its spread.
+Energy spans almost the full scale and is broadly distributed, with somewhat more tracks above 0.8 (1,076) than at or below 0.2 (842). The pooled distribution mixes quiet and intense recordings; the genre-specific box plots below clarify which groups contribute to that variation.
 
 <div class="figure-scroll standard-figure">
 <iframe src="{{ '/assets/acousticness-distribution.html' | relative_url }}" title="Acousticness distribution" width="100%" height="460" frameborder="0" loading="lazy"></iframe>
 </div>
 <p class="figure-link"><a href="{{ '/assets/acousticness-distribution.html' | relative_url }}">Open interactive figure</a></p>
 
-Acousticness is concentrated near the low and high ends, with fewer tracks in the middle. A single pooled mean would hide this shape; near-zero and near-one scores are valid acoustic-confidence measurements.
+Acousticness concentrates near the extremes, with fewer tracks in the middle. A single pooled mean would hide this shape; values near zero and one represent low and high acoustic confidence, not missing observations.
+
+### Bivariate comparisons with genre
+
+Boxes show each genre's median and middle 50%; whiskers extend to observations within 1.5 interquartile ranges, and dots mark values beyond them. A plotted outlier is not automatically an error, so these tracks remain in the data. The colors and genre order are consistent across plots.
 
 <div class="figure-scroll standard-figure">
-<iframe src="{{ '/assets/acousticness-by-genre.html' | relative_url }}" title="Acousticness by genre" width="100%" height="490" frameborder="0" loading="lazy"></iframe>
+<iframe src="{{ '/assets/acousticness-by-genre.html' | relative_url }}" title="Acousticness by genre" width="100%" height="480" frameborder="0" loading="lazy"></iframe>
 </div>
 <p class="figure-link"><a href="{{ '/assets/acousticness-by-genre.html' | relative_url }}">Open interactive figure</a></p>
 
-Classical has median acousticness 0.973, versus 0.00316 for metal; jazz is also relatively acoustic at 0.787. Hip-hop and pop overlap, and genre tails show why acousticness alone cannot classify every track correctly.
+Classical tracks have a high acousticness median (0.973) and metal tracks a very low one (0.00316). Jazz is also relatively acoustic (median 0.787), with more variation than classical; pop has the widest middle 50% of values. Hip-hop and pop overlap substantially, and tails across genres show why acousticness alone cannot assign every track a correct label.
 
 <div class="figure-scroll standard-figure">
-<iframe src="{{ '/assets/energy-by-genre.html' | relative_url }}" title="Energy by genre" width="100%" height="490" frameborder="0" loading="lazy"></iframe>
+<iframe src="{{ '/assets/energy-by-genre.html' | relative_url }}" title="Energy by genre" width="100%" height="480" frameborder="0" loading="lazy"></iframe>
 </div>
 <p class="figure-link"><a href="{{ '/assets/energy-by-genre.html' | relative_url }}">Open interactive figure</a></p>
 
-Metal has the highest median energy (0.890) and classical the lowest (0.142), while jazz, hip-hop, and pop overlap. Four classical tracks exceed 0.8 energy; unusual observations remain in the analysis rather than being removed for contradicting a typical genre profile.
+Metal has the highest median energy (0.890) and classical the lowest (0.142). Jazz, hip-hop, and pop have overlapping energy ranges, and even the contrasting genres contain unusual tracks. Classical includes four tracks above 0.8 energy; these are valid tails, not automatically errors. The separation suggests useful descriptive information, but it is not a measured classification result or a causal effect of genre.
 
-Boxes show medians and the middle 50%; whiskers extend to observations within 1.5 interquartile ranges, and points beyond them are not automatically data errors. The grouped table provides complementary centers for additional descriptors; values below are rounded to three decimals.
-
-| Genre     |   Tracks |   Energy median |   Acousticness median |   Danceability median |   Instrumentalness median |
-|:----------|---------:|----------------:|----------------------:|----------------------:|--------------------------:|
-| classical |      916 |           0.142 |                 0.973 |                 0.377 |                     0.862 |
-| hip-hop   |      889 |           0.700 |                 0.121 |                 0.757 |                     0.000 |
-| jazz      |      989 |           0.332 |                 0.787 |                 0.499 |                     0.000 |
-| metal     |      992 |           0.890 |                 0.003 |                 0.472 |                     0.000 |
-| pop       |      890 |           0.616 |                 0.300 |                 0.629 |                     0.000 |
-
-Hip-hop has the highest median danceability (0.757), while classical has much higher median instrumentalness (0.8625). The notebook's broader grouped summary also shows hip-hop's highest median speechiness (0.0948) and classical's lowest median loudness (−20.538 dB). These contrasts suggest that rhythm, vocals, and production could complement acousticness and energy. Observed-tempo summaries exclude 1,021 missing values, and these descriptive patterns do not establish causal effects.
-
-After EDA, we reserve 20% of unique track IDs with stratification and **seed 80**, recording their membership and order.
+The grouped table shows other contrasts: hip-hop has the highest median danceability (0.757) and speechiness (0.0948), while classical has much higher median instrumentalness (0.8625) than the other groups and lower median loudness (−20.538 dB). Median liveness is similar across genres (0.114–0.1445), which does not rule out differences elsewhere in its distributions. Medians and quartiles expose skew hidden by a mean alone; for example, classical energy has a longer upper tail and metal energy a longer lower tail.
 
 ## Assessment of Missingness
 
-### What is missing, and at which stage?
+We assess missing values in all **4,676 cleaned tracks**, before the modeling
+split and imputation.
 
-The full source has 22,114 null tempo records; filtering to the five genres leaves 1,116, and ambiguous-label exclusion leaves 1,066. Selecting one record per track leaves 1,032; coalescing duplicate measurements leaves 1,020; masking one zero tempo gives **1,021 / 4,676 (21.835%)** missing tempos. The train partition contains **809 / 3,740 (21.631%)** missing tempos and **1 / 3,740 (0.027%)** missing time signatures. Every other selected-cohort source column is complete.
+The cleaned cohort has **1,040 missing tempos (22.24%)** and **one missing time
+signature (0.021%)**. Tempo-null counts decrease from **22,114** source records
+to **1,116** selected records, **1,066** unambiguous records, and **1,039**
+earliest-release tracks. Converting one zero tempo to missing gives **1,040**.
+Values are not filled from later duplicates.
+
+Artist, album, and track names are missing only in one excluded k-pop record,
+so their missingness cannot be tested within the selected genres.
+
+Missing-tempo rates are **34.8% for classical, 31.5% for jazz, 17.9% for hip-hop,
+17.3% for pop, and 9.7% for metal**. The table and plot show these within-genre
+rates. They describe association, not a causal effect of genre.
+
+| Genre     |   missing_tracks |   total_tracks |   missing_percent |
+|:----------|-----------------:|---------------:|------------------:|
+| classical |              319 |            916 |            34.825 |
+| hip-hop   |              159 |            889 |            17.885 |
+| jazz      |              312 |            989 |            31.547 |
+| metal     |               96 |            992 |             9.677 |
+| pop       |              154 |            890 |            17.303 |
 
 <div class="figure-scroll standard-figure">
-<iframe src="{{ '/assets/tempo-missingness.html' | relative_url }}" title="Unavailable tempo by genre" width="100%" height="480" frameborder="0" loading="lazy"></iframe>
+<iframe src="{{ '/assets/tempo-missingness.html' | relative_url }}" title="Tempo missingness by genre" width="100%" height="470" frameborder="0" loading="lazy"></iframe>
 </div>
 <p class="figure-link"><a href="{{ '/assets/tempo-missingness.html' | relative_url }}">Open interactive figure</a></p>
 
-Missing tempo is more common in classical (32.7%) and jazz (30.7%) than metal (9.5%), hip-hop (18.0%), or pop (17.3%). These are within-genre missingness rates; the test below compares genre distributions between missing- and observed-tempo groups.
+For each comparison, **H0** states that missingness is independent of the
+comparison variable; **H1** states that they are associated. We use **total
+variation distance (TVD)** for categorical variables and the **absolute difference
+in means** for numeric variables. Larger statistics support H1. Key codes 0–11
+are nominal categories, so key uses TVD rather than a mean of its codes.
 
-### Dependency tests
+The plan below contains all **eight comparisons**. Each test shuffles the
+missingness indicator across the same 4,676 tracks, preserving the missing count,
+with **10,000 permutations** and the shared seed 80. Ties count as extreme, allowing
+the code's small numerical tolerance. We use
 
-For each comparison, **H0** states that the missingness indicator is independent of the named observed variable; **H1** states that it is dependent. We shuffle the indicator across the unchanged train tracks, preserving the number missing, with **10,000 permutations per comparison and alpha 0.05**. Larger statistics support dependence. For categorical genre, mode, and key, total variation distance (TVD) compares normalized category counts without treating codes as quantities. For numeric features, absolute mean differences test separation in means and can miss other forms of dependence.
+$$
+p = \frac{\text{extreme count} + 1}{10{,}001}
+$$
 
-We count ties as extreme and use **p = (extreme count + 1) / 10,001**, then apply Holm adjustment over all eight reported comparisons. Seeds 8030–8035 correspond to the initial six rows below; 8036 and 8037 correspond to liveness and key. The original six-comparison set was specified before results. Liveness was a disclosed November 19 exploratory extension; nominal key was a separately declared November 26 follow-up motivated by pitch class being distinct from beat rate. Each extension had a one-comparison stopping rule. Their adaptive selection remains exploratory even after correction.
+and compare each raw p-value with **alpha = 0.05**. These p-values are
+unadjusted for multiple comparisons.
 
-| Missing column   | Compared with   | Statistic                |   Observed |    Raw p |   Holm p |
-|:-----------------|:----------------|:-------------------------|-----------:|---------:|---------:|
-| tempo            | track_genre     | TVD                      |   0.241864 | 0.000100 | 0.000800 |
-| tempo            | energy          | Absolute mean difference |   0.182063 | 0.000100 | 0.000800 |
-| tempo            | acousticness    | Absolute mean difference |   0.210618 | 0.000100 | 0.000800 |
-| tempo            | popularity      | Absolute mean difference |   6.452310 | 0.000100 | 0.000800 |
-| tempo            | mode            | TVD                      |   0.072931 | 0.000300 | 0.001200 |
-| time_signature   | track_genre     | TVD                      |   0.788714 | 0.787321 | 0.787321 |
-| tempo            | liveness        | Absolute mean difference |   0.019129 | 0.000600 | 0.001800 |
-| tempo            | key             | TVD                      |   0.081963 | 0.009799 | 0.019598 |
+The six original comparisons are retained. **Liveness and key were selected after
+reviewing earlier results and remain exploratory**.
+Liveness represents recording ambience; key represents tonal center, which can
+change without changing beat rate. These rationales do not assume independence.
+No new comparisons are added to obtain nonsignificance.
 
-All seven tempo comparisons show evidence of association after adjustment. Missing-tempo tracks have lower mean energy and popularity and higher mean acousticness. The liveness difference is only 0.019129 on a 0–1 scale, illustrating why a small p-value should not be confused with a large difference. The nonsignificant time-signature comparison is based on one missing track: its discrete null makes a large TVD unsurprising, with very low power.
+|   Comparison | missing_column   | comparison   | statistic                |   seed |
+|-------------:|:-----------------|:-------------|:-------------------------|-------:|
+|            0 | tempo            | track_genre  | TVD                      |     80 |
+|            1 | tempo            | energy       | Absolute mean difference |     80 |
+|            2 | tempo            | acousticness | Absolute mean difference |     80 |
+|            3 | tempo            | popularity   | Absolute mean difference |     80 |
+|            4 | tempo            | mode         | TVD                      |     80 |
+|            5 | time_signature   | track_genre  | TVD                      |     80 |
+|            6 | tempo            | liveness     | Absolute mean difference |     80 |
+|            7 | tempo            | key          | TVD                      |     80 |
 
-**Missingness limitation:** None of the reported tempo comparisons supplies an example without evidence of dependency. The nonsignificant time-signature result cannot establish independence for tempo. We stopped under the declared rules rather than searching until a preferred p-value appeared.
-
-### Missingness mechanisms
-
-| Column and scope | Provisional explanation | Evidence and uncertainty |
-| --- | --- | --- |
-| `tempo`: 809 missing train values (21.631%) | **MAR-compatible** dependence on recorded features; **NMAR** remains plausible | All seven observed-variable comparisons are significant. If those observed variables capture the availability process, MAR is a working explanation. If tempo extraction fails because of an unusually slow, fast, unstable, or ambiguous *unobserved true tempo*, residual dependence on that missing value would be NMAR. Tests do not establish either mechanism. |
-| `time_signature`: one missing train value (0.027%) | **Undetermined: MCAR, MAR, and NMAR cannot be distinguished** | The same track has unavailable tempo and meter, suggesting shared beat-structure extraction failure. An observed cause could support MAR; unobserved rhythmic irregularity could support NMAR. Genre TVD p = 0.787321 is uninformative with one event and does not establish MCAR. |
-| `artists`: one source-only null | Mechanism undetermined | The null belongs to one excluded k-pop record, leaving no missingness variation to test in the selected cohort. Shared metadata retrieval or serialization failure is plausible, but its cause is unknown. |
-| `album_name`: one source-only null | Mechanism undetermined | The same excluded record is missing this field; no selected-cohort permutation comparison is estimable. No MCAR/MAR/NMAR finding follows. |
-| `track_name`: one source-only null | Mechanism undetermined | The same excluded record is missing this field; no selected-cohort permutation comparison is estimable. No MCAR/MAR/NMAR finding follows. |
-
-Each source-only metadata null is 1 / 114,000 rows (about 0.000877%). We audited these columns before excluding unused predictors. Source-processing or dataset modifications may also explain missingness; the CSV alone does not identify the mechanism. Extraction confidence, API error logs, collection batches, original metadata, dataset modification records, and independent repeated tempo/meter estimates could expose observed causes and make a MAR account more credible.
-
-The tests assume exchangeability across tracks under their nulls. Shared artists can violate this assumption; numerical mean tests also do not detect every distributional difference. No nonsignificant result proves independence, and no permutation test proves MCAR, MAR, or NMAR.
-
-## Hypothesis Testing
-
-**Does acousticness have the same distribution across the five genres?** The null states equal acousticness distributions across classical, hip-hop, jazz, metal, and pop; the alternative is that at least one differs. This is separate from the missingness tests.
-
-We use the **ANOVA F statistic**, the ratio of between-genre to within-genre mean squares. It compares mean separation with within-genre variation and is especially sensitive to mean differences, rather than every possible distributional change. We permute genre labels among the 3,740 unique train tracks, preserving genre sizes and acousticness values. The reference is this permutation distribution, not a parametric F distribution.
-
-The design specifies **10,000 permutations, seed 804, and alpha 0.05**. This conventional threshold balances sensitivity and false positives under the null assumptions and was fixed before computing the result. The question was proposed in the plan and its pattern was already seen in full-cohort EDA, so the test is an exploratory train-cohort investigation rather than independent confirmation.
-
-| Quantity | Result |
-| --- | ---: |
-| Observed F | 2,584.068455 |
-| Permutations as extreme | 0 / 10,000 |
-| Corrected Monte Carlo p | 1 / 10,001 ≈ 0.000100 |
-| Descriptive eta-squared | 0.734566 |
-
-At alpha 0.05, we reject the equal-distribution null under exchangeability. There is evidence that acousticness differs across at least some genres. Mean acousticness is approximately 0.929 for classical, 0.713 for jazz, 0.355 for pop, 0.190 for hip-hop, and 0.037 for metal. About 73.5% of the train-sample acousticness variation lies between genre means; this is descriptive association, not a causal effect.
-
-The test does not identify significant pairs; we performed no post-hoc pairwise tests. Shared artists, excluded crossover tracks, and nonrandom source sampling limit inference. The minimum attainable corrected p-value is 1 / 10,001, not zero, and the fixed test partition was not used for this analysis.
-
-## Framing a Prediction Problem
-
-We predict **`track_genre` in five-class, single-label classification**. Genre is the response because recognizing it from audio descriptors directly tests whether these characteristics distinguish the chosen categories. A prediction is made after extracting a track's audio descriptors and before knowing its selected genre; this is not a raw-waveform model.
-
-The primary metric is **macro-F1**: compute precision/recall-based F1 separately for each of the five genres, then average them equally. This rewards both recognition and correct labeling for every genre. Accuracy can conceal a weak class, and weighted-F1 gives more influence to frequent genres. Even with fairly balanced classes, equal genre weighting matches our question. Accuracy and per-genre metrics provide additional context; comparison is against this project's own baseline on the same five genres.
-
-Both models use the same recorded 3,740 train / 936 test partition, with no track ID overlap. Model development uses **five shuffled stratified train folds, seed 80**. Imputation, scaling, feature engineering, and estimation are fitted within each fold's complete pipeline. After selection, each pipeline is refit on all train tracks only. No imputation uses the true genre. This tests unseen tracks, which can share artists with training tracks.
-
-### Why these predictors are available and relevant
-
-Every original predictor below is extracted from the audio without the genre label. Missing values use medians learned from the training fold. Energy and acousticness are standardized in the logistic baseline; the final tree model does not require scaling. Engineered predictors are computed after fold-training imputation from the listed available audio inputs. Neither original nor engineered inputs use metadata, labels, or test-fitted transformations.
-
-| Predictor | Prediction-time source / transformation | Relevance to the task |
-| --- | --- | --- |
-| `energy` | Audio intensity estimate; fold median; baseline scaling | Contrasts quiet passages with intense metal and other energetic recordings. |
-| `acousticness` | Audio acoustic-confidence estimate; fold median; baseline scaling | Contrasts acoustic classical/jazz profiles with amplified or electronic production. |
-| `danceability` | Audio rhythmic estimate; fold median | May distinguish groove-oriented hip-hop/pop from less regular rhythms. |
-| `instrumentalness` | Audio vocal-absence estimate; fold median | May distinguish instrumental recordings from vocal-centered songs. |
-| `speechiness` | Audio spoken-word estimate; fold median | May capture rap-like delivery while allowing overlap with sung and spoken recordings. |
-| `loudness` | Audio average dB; fold median | Adds production/intensity information, although it correlates with energy. |
-| `tempo` | Audio estimated BPM; fold median | May capture rhythmic differences; measurement availability may also carry artifacts. |
-| `liveness` | Audio audience-evidence estimate; fold median | May distinguish performance settings, without proving a recording is live. |
-| `valence` | Audio positivity estimate; fold median | May distinguish mood profiles alongside rhythm and instrumentation. |
-| `acoustic_energy` | `acousticness × energy` after imputation | Represents joint acoustic confidence and intensity, potentially separating energetic acoustic tracks from quiet acoustic or amplified tracks. |
-| `vocal_danceability` | `(1 − instrumentalness) × danceability` after imputation | Weights danceability by a vocal-content heuristic, potentially separating vocal dance-oriented profiles from instrumental music. |
-
-The interaction names are heuristics, not calibrated probabilities of vocals or new direct measurements. Their usefulness is evaluated rather than assumed. Genre tags reveal the answer; names, identities, album/release metadata, popularity, and explicit status are excluded from the audio-only predictor matrix. Popularity is reserved for the predeclared audit below.
-
-## Baseline Model
-
-The baseline is **multinomial logistic regression** using `energy` and `acousticness`: **2 quantitative, 0 ordinal, and 0 nominal inputs**. No categorical predictor encoding is required. One sklearn pipeline selects the two columns, learns median imputation, standardizes using training means and standard deviations, and fits an L2-regularized model with **C = 1, lbfgs, and max_iter = 2,000**. Scaling makes regularization comparable across predictors. The five-class training loss is cross-entropy; macro-F1 evaluates the resulting predictions.
-
-C is fixed rather than tuned, and similar class counts motivate no additional class weighting. Fits converged; the maximum iteration count across validation folds was 29. Mean held-out-fold macro-F1 was **0.573987** (fold SD about 0.0129), with mean accuracy **0.5960**. Pooled out-of-fold F1 was strongest for classical (0.7569) and weakest for pop (0.3273); pooled F1 is not identical to the mean of fold F1.
-
-After both specifications were frozen, the baseline achieved **0.549779 macro-F1**, **0.5716 accuracy**, and **1.0048 log loss** on the same 936 test tracks used for the final model. This result was added after model selection. Two interpretable audio dimensions provide a useful reference, but overlapping genres and linear boundaries leave substantial errors, particularly for pop. The final comparison therefore adds descriptors and nonlinear rules.
-
-## Final Model
-
-The final estimator is **XGBoost**, a boosted tree classifier with all **nine original quantitative audio descriptors and the two engineered interactions** above. The complete pipeline performs named audio selection, training-fold median imputation, interaction construction, and classification. Trees do not need scaling. The interactions express joint acoustic intensity and vocal-oriented danceability; trees can already learn interactions, so these explicit terms are plausible representations whose contribution must be checked.
-
-### Search and selection
-
-We declared **30 sequential Optuna TPE trials**, with 10 startup trials, seed 80, no pruning, and no early stopping. Each trial evaluates the full pipeline on the same five train folds and maximizes mean macro-F1. TPE uses previous trial results to suggest parameters rather than enumerating every combination. The fixed trial budget ends the search.
-
-| Hyperparameter | Declared search range | Selected value |
-| --- | --- | ---: |
-| `n_estimators` | Every integer 150–600 | 388 |
-| `max_depth` | Integer 2–6 | 6 |
-| `learning_rate` | 0.02–0.20, log scale | 0.06657730831512716 |
-| `min_child_weight` | 1–12, log scale | 2.857244123560482 |
-| `subsample` | 0.65–1.00 | 0.7065993415650419 |
-| `colsample_bytree` | 0.65–1.00 | 0.6679736012090172 |
-| `reg_alpha` | 0.0001–3, log scale | 0.04947802883991669 |
-| `reg_lambda` | 0.1–20, log scale | 0.247009545495891 |
-
-Depth and child weight control complexity, subsampling reduces reliance on particular tracks or descriptors, and L1/L2 penalties regularize leaves. Tree count and learning rate jointly determine boosting strength. Fixed settings are `multi:softprob`, `mlogloss`, histogram trees, five classes, seed 80, and two threads. The [XGBoost parameters](https://xgboost.readthedocs.io/en/stable/parameter.html) define the fitting objective; [Optuna TPE](https://optuna.readthedocs.io/en/stable/reference/samplers/generated/optuna.samplers.TPESampler.html) selects by validation macro-F1.
-
-All 30 trials completed. The selected model's mean CV macro-F1 was **0.807256**, versus baseline **0.573987**, with improvement on all five shared folds. Two predeclared, train-only diagnostics reused the winning parameters without another search: omitting tempo yielded **0.803725**, and omitting the engineered terms yielded **0.805664**. The respective differences are small (+0.003531 and +0.001592); these are sensitivity comparisons, not independent significance tests or separately optimized competitors. Removing tempo removes both its measurements and its missingness signal, so that diagnostic cannot isolate missingness alone.
+The tables report the complete eight-test family. All 12 pitch classes occur in
+both tempo-availability groups; the unavailable-key code −1 is absent.
 
 <details markdown="1">
-<summary>Explore the search history and shared-fold comparison</summary>
+<summary>Pitch-class support by tempo availability</summary>
 
-<div class="figure-scroll standard-figure">
-<iframe src="{{ '/assets/search-history.html' | relative_url }}" title="Optuna search history" width="100%" height="470" frameborder="0" loading="lazy"></iframe>
-</div>
-<p class="figure-link"><a href="{{ '/assets/search-history.html' | relative_url }}">Open interactive figure</a></p>
-
-Each point shows mean macro-F1 on the same five train folds; the line tracks the best score so far. These are validation scores from the bounded 30-trial search, not test results.
-
-<div class="figure-scroll standard-figure">
-<iframe src="{{ '/assets/paired-folds.html' | relative_url }}" title="Baseline and final model on identical validation folds" width="100%" height="450" frameborder="0" loading="lazy"></iframe>
-</div>
-<p class="figure-link"><a href="{{ '/assets/paired-folds.html' | relative_url }}">Open interactive figure</a></p>
-
-The paired comparison shows higher XGBoost macro-F1 in every shared fold. Variation across five folds is descriptive and does not make them five independent experiments.
+|   Key |   tempo observed |   tempo missing |
+|------:|-----------------:|----------------:|
+|     0 |              381 |             123 |
+|     1 |              370 |             123 |
+|     2 |              318 |              96 |
+|     3 |              173 |              54 |
+|     4 |              288 |              67 |
+|     5 |              309 |             108 |
+|     6 |              316 |              54 |
+|     7 |              383 |              98 |
+|     8 |              287 |              96 |
+|     9 |              324 |              97 |
+|    10 |              236 |              71 |
+|    11 |              251 |              53 |
 
 </details>
 
-### Same-track evaluation and remaining errors
+| Missing column | Comparison | Statistic | Observed value | Raw p-value | Conclusion at α = 0.05 |
+| --- | --- | --- | ---: | ---: | --- |
+| tempo | track_genre | TVD | 0.256346 | 0.000100 | Reject |
+| tempo | energy | Absolute mean difference | 0.190107 | 0.000100 | Reject |
+| tempo | acousticness | Absolute mean difference | 0.222022 | 0.000100 | Reject |
+| tempo | popularity | Absolute mean difference | 7.562459 | 0.000100 | Reject |
+| tempo | mode | TVD | 0.068969 | 0.000100 | Reject |
+| time_signature | track_genre | TVD | 0.788663 | 0.794321 | Fail to reject |
+| tempo | liveness | Absolute mean difference | 0.015358 | 0.001800 | Reject |
+| tempo | key | TVD | 0.078946 | 0.002100 | Reject |
 
-Both frozen pipelines were refit on all 3,740 train tracks and scored on the identical 936 test IDs.
+All **seven tempo comparisons** have raw **p < 0.05**, providing evidence of
+association in each comparison.
 
-| Model | Mean train-CV macro-F1 | Test macro-F1 | Test accuracy |
-| --- | ---: | ---: | ---: |
-| Logistic baseline | 0.573987 | 0.549779 | 0.5716 |
-| Tuned XGBoost | 0.807256 | 0.818151 | 0.8194 |
-| Final minus baseline | +0.233269 | **+0.268372** | +0.2479 |
+The first five tempo tests each have **0 of 10,000** extreme permutations, giving
+raw **p = 1/10,001 ≈ 0.000100**. Genre TVD is **0.256346** and mode TVD is
+**0.068969**. Mean differences are **0.190107 energy units**, **0.222022
+acousticness units**, and **7.562459 popularity points**. Missing-tempo tracks
+have lower mean energy and popularity and higher mean acousticness. Genre TVD
+compares genre shares between missing and observed groups; it differs from the
+within-genre missingness rates shown above.
 
-The final model improves macro-F1 by **26.84 percentage points** on this sample. This observed gain is not a statistical significance test or a guarantee for future music. Richer features and the classifier both changed, so the full gain cannot be credited to the two engineered terms alone.
+Liveness averages **0.167552** when tempo is missing and **0.182910** when
+observed, a small difference of **0.015358**. Its **17** extreme permutations give
+raw **p ≈ 0.001800**. Key gives **TVD = 0.078946** and **20** extremes, with raw
+**p = 21/10,001 ≈ 0.002100**. Both comparisons remain exploratory.
 
-**Evaluation history matters:** The original test partition had already been evaluated before a November 26 user-requested Optuna-code revision. That revision made trial suggestions explicit and expanded tree count from coarse steps to every integer in the same bounds. All revised choices and selection still used train folds only, with no test-driven choice between winners. Nevertheless, the current same-ID test scores are descriptive reuse of a known partition, **not a fresh independent confirmation**. No additional tuning followed them.
+For missing time signature versus genre, **TVD = 0.788663**, with **7,943**
+extreme permutations and raw **p = 0.794321**. Only one track is missing
+time signature, so a large TVD is common under permutation. The result provides
+little evidence about independence or the missingness mechanism.
 
-Final-model results by genre (support is the number of true test tracks):
+The Markdown table summarizes counts and the raw test evidence for each missing column.
 
-| Genre     |   Precision |   Recall |     F1 |   Tracks |
-|:----------|------------:|---------:|-------:|---------:|
-| classical |      0.9458 |   0.8579 | 0.8997 |      183 |
-| hip-hop   |      0.7877 |   0.7921 | 0.7899 |      178 |
-| jazz      |      0.7860 |   0.8535 | 0.8184 |      198 |
-| metal     |      0.9179 |   0.8995 | 0.9086 |      199 |
-| pop       |      0.6685 |   0.6798 | 0.6741 |      178 |
+| Summary | tempo | time_signature |
+| --- | --- | --- |
+| Missing cleaned tracks | 1,040 | 1 |
+| Missing cleaned percent | 22.241% | 0.021% |
+| Possible mechanism | MAR is plausible; NMAR remains possible | Insufficient evidence to distinguish MCAR, MAR, or NMAR |
+| Possible cause | Availability varies with audio and genre traits | The zero meter occurs with zero tempo, suggesting shared extraction difficulty |
+| Tests used | TVD for genre, mode, and key; mean differences for numeric variables | TVD for genre |
+| Raw permutation p-values | 0.000100–0.002100 | 0.794321 |
+| Main limitation | Associations with observed features do not rule out dependence on unobserved tempo | One missing track gives little power; nonsignificance does not establish MCAR |
+
+**Tempo:** MAR is plausible if the observed audio and genre variables explain
+availability. An **NMAR** alternative is that unusually slow, fast, unstable, or
+unclear true tempo makes extraction fail, even after accounting for observed
+variables. Dataset-specific processing could also create the pattern. Without
+source logs, the mechanism is unknown.
+
+**Time signature:** The one missing meter accompanies zero tempo, suggesting
+possible shared difficulty identifying rhythm. Dependence on observed traits
+would support MAR; dependence on unavailable meter or rhythm could be NMAR.
+One event cannot distinguish these from MCAR, and its nonsignificant test gives
+little evidence about mechanism.
+
+Source-processing logs, extraction confidence, collection batches, and independent repeated tempo or meter estimates could help identify observed causes of missingness. No reported tempo comparison supplies an example without evidence of dependency; the nonsignificant time-signature result cannot establish independence for tempo.
+
+## Hypothesis Testing
+
+We use a **permutation test with the ANOVA F statistic** to examine whether acousticness differs across the five genres.
+
+1. **Use all 4,676 cleaned tracks.**  
+   The test uses each track’s `acousticness` and `track_genre`.
+
+2. **State the hypotheses.**  
+   - **Null:** Acousticness has the same distribution across all five genres.
+   - **Alternative:** At least one genre’s distribution differs.
+
+3. **Measure the observed separation.**  
+   The F statistic compares how far apart the genre means are with how much acousticness varies within each genre:
+
+   $$
+   F=\frac{\text{variation between genre means, adjusted for group count}}
+   {\text{variation within genres, adjusted for sample size}}
+   $$
+
+   A larger F indicates stronger separation. Our observed **F is 3,180.21**.
+
+4. **Simulate what we would see under the null.**  
+   Shuffle the genre labels **10,000 times**, keeping acousticness values and genre counts unchanged. Calculate F after each shuffle. This breaks the observed association between genre and acousticness and assumes labels are exchangeable under the null. Seed **80** makes the results reproducible.
+
+5. **Calculate the p-value and conclude.**  
+   **None** of the shuffled datasets produced an F as large as the observed value:
+
+   $$
+   p=\frac{0+1}{10{,}000+1}\approx0.0001
+   $$
+
+   Since **p < 0.05**, we reject the null: evidence suggests that acousticness differs across at least some genres.
+
+   **The added ones prevent reporting a zero simulation p-value.**
+
+We also report **η² = 0.7314**: approximately **73.1% of acousticness variation** in this dataset lies between genre means. This describes the size of the association.
+
+This test does NOT identify which genre pairs differ significantly or establish causation.
+
+## Framing a Prediction Problem
+
+Our problem is a **multi-class classification** problem, where we will predict a track's `track_genre` (classical, hip-hop, jazz, metal, and pop) based on its audio features.
+
+The primary metric is **macro-F1** score, which is the unweighted mean of the five per-genre
+F1 scores. F1 is a suitable metric for this problem because it balances precision and recall, and because we care about both false positives and false negatives of the model. Furthermore, equal genre weighting fits the context of our problem: poor recognition of pop matters as much as poor recognition of metal.
+
+For modeling, we will use a stratified **80% train / 20% test split** with seed 80. Both models use this same training and testing set.
+
+The split contains **3,740 train tracks and 936 test tracks**. A prediction is made after extracting the audio descriptors and before knowing the genre label. Track IDs, names, artist metadata, popularity, and explicit status are excluded from the predictors; popularity is reserved for the subgroup audit. Accuracy and weighted-F1 give more influence to frequent genres than macro-F1 does.
+
+## Baseline Model
+
+`BASELINE_FEATURES` selects the baseline's original audio feature columns.
+
+We exclude `tempo` because of large proportion of missing values.
+
+All eight features are quantitative descriptors extracted from audio and available at prediction time without the genre label.
+
+| Feature | Type | Meaning | Musical relevance |
+| --- | --- | --- | --- |
+| `energy` | Quantitative | Intensity/activity, 0–1. | Contrasts quiet classical passages with intense metal and other energetic recordings. |
+| `acousticness` | Quantitative | Acoustic confidence, 0–1. | Contrasts acoustic classical/jazz profiles with amplified or electronic production. |
+| `danceability` | Quantitative | Rhythmic suitability for dancing, 0–1. | May separate groove-oriented hip-hop/pop from less regular rhythmic profiles. |
+| `instrumentalness` | Quantitative | Estimated absence of vocals, 0–1. | May separate instrumental classical/jazz from vocal-centered genres. |
+| `speechiness` | Quantitative | Spoken-word content, 0–1. | May identify rap-like delivery while allowing overlap with sung/spoken recordings. |
+| `loudness` | Quantitative | Average loudness, dB. | Captures production/intensity differences beyond energy, though the two are correlated. |
+| `liveness` | Quantitative | Evidence of an audience, 0–1. | May capture performance-setting differences, without treating the score as proof of a live recording. |
+| `valence` | Quantitative | Estimated musical positivity, 0–1. | May distinguish tonal/mood profiles alongside rhythm and instrumentation. |
+
+Our baseline model is a multinomial **logistic regression** model.
+
+The baseline has **8 quantitative, 0 ordinal, and 0 nominal inputs**, so no categorical encoding is needed. One pipeline selects these columns, learns median imputation from the training fold, standardizes the features, and fits logistic regression with **C = 1, lbfgs, and max_iter = 2,000**. Both models use the same five shuffled stratified training folds with seed 80; preprocessing is fitted within each fold.
+
+### Baseline validation results
+
+|   Fold |   macro_f1 |   accuracy |   log_loss |
+|-------:|-----------:|-----------:|-----------:|
+|      1 |     0.7338 |     0.7393 |     0.7184 |
+|      2 |     0.7412 |     0.7460 |     0.6883 |
+|      3 |     0.7645 |     0.7701 |     0.6344 |
+|      4 |     0.7105 |     0.7206 |     0.7194 |
+|      5 |     0.7011 |     0.7086 |     0.7272 |
+
+Each training track contributes one held-out prediction to the following out-of-fold report.
+
+| Genre     |   precision |   recall |   f1-score |   support |
+|:----------|------------:|---------:|-----------:|----------:|
+| classical |      0.9059 |   0.8145 |     0.8578 |       733 |
+| hip-hop   |      0.6870 |   0.7595 |     0.7214 |       711 |
+| jazz      |      0.6866 |   0.7396 |     0.7121 |       791 |
+| metal     |      0.8458 |   0.8991 |     0.8716 |       793 |
+| pop       |      0.5350 |   0.4508 |     0.4893 |       712 |
+
+Mean validation macro-F1 is approximately **0.7302**. The baseline is a useful reference, but its out-of-fold F1 is much lower for pop (**0.4893**) than for metal (**0.8716**) or classical (**0.8578**). On the same 936 test tracks used for the final model, it achieves **0.7314 macro-F1** and **0.7404 accuracy**.
+
+The training-set popularity median is **11**; this threshold is fixed here for the later subgroup audit.
+
+## Final Model
+
+`ADDITIONAL_FEATURES` selects original audio columns to add to the baseline.
+
+`SELECTED_INTERACTIONS` maps each engineered feature name to its formula.
+
+`FINAL_FEATURES` combines those original columns in `AUDIO_FEATURES` order.
+
+The final model retains the baseline descriptors and adds `tempo` and four new engineered quantitative features.
+
+| Added feature | Type | Meaning | Musical relevance |
+| --- | --- | --- | --- |
+| `tempo` | Quantitative | Estimated beat rate, BPM. | May capture rhythmic differences; missingness can also carry collection artifacts. |
+
+The new features are defined as below:
+
+| Interaction | Inputs | Formula | Meaning | Musical relevance |
+| --- | --- | --- | --- | --- |
+| `acoustic_energy` | `acousticness`, `energy` | `acousticness * energy` | Joint acoustic-confidence and intensity score. | May distinguish energetic acoustic recordings from quiet acoustic or amplified tracks. |
+| `vocal_danceability` | `instrumentalness`, `danceability` | `(1 - instrumentalness) * danceability` | Danceability weighted by a heuristic for vocal content. | May distinguish vocal dance-oriented hip-hop/pop profiles from instrumental tracks. |
+| `speech_valence` | `speechiness`, `valence` | `speechiness * valence` | Joint score for spoken content and musical positivity. | May capture genre differences in how spoken content combines with musical positivity. |
+| `live_danceability` | `liveness`, `danceability` | `liveness * danceability` | Danceability weighted by evidence of an audience. | May distinguish danceable recordings with stronger audience evidence from other performance profiles. |
+
+The final model is **XGBoost**, a gradient boosting tree model. 
+
+We will use the nine original audio features and four engineered interactions. Scaling is not needed for tree models.
+
+XGBoost trains with `multi:softprob` and `mlogloss`; we compare configurations using **mean five-fold macro-F1**.
+
+**Optuna** is a fast Hyper-parameter tuning framework. We use **50 sequential
+trials**, the **TPE sampler**, and the same five validation folds. 
+
+See [Optuna’s official documentation](https://optuna.readthedocs.io/en/stable/).
+
+| Hyperparameter | Search range |
+| --- | --- |
+| `n_estimators` | Every integer from 150 to 600 |
+| `max_depth` | Every integer from 2 to 6 |
+| `learning_rate` | 0.02–0.20, logarithmic |
+| `min_child_weight` | 1–12, logarithmic |
+| `subsample` | 0.65–1.0 |
+| `colsample_bytree` | 0.65–1.0 |
+| `reg_alpha` | 0.0001–3.0, logarithmic |
+| `reg_lambda` | 0.1–20.0, logarithmic |
+
+Optuna is faster because later trials use completed trials to guide the search.
+
+If GridSearchCV was used instead, it will test every combination of the fixed values in the alternative grid (which is extremely slow!):
+
+- **Configurations:** 5 × 3 × 2 × 3 × 2 × 2 × 3 × 3 = **3,240**.
+- **GridSearchCV fits:** 3,240 configurations × 5 folds = **16,200**.
+
+The final pipeline selects the nine original columns, imputes their training-fold medians, constructs the four interactions, and fits XGBoost. Selection uses training-fold scores. The selected hyperparameters below are shown at the precision saved in the notebook.
+
+| Hyperparameter   |   selected value |
+|:-----------------|-----------------:|
+| n_estimators     |       187.000000 |
+| max_depth        |         6.000000 |
+| learning_rate    |         0.093559 |
+| min_child_weight |         1.877817 |
+| subsample        |         0.737661 |
+| colsample_bytree |         0.658039 |
+| reg_alpha        |         0.308994 |
+| reg_lambda       |         0.796825 |
+
+### Validation comparison
+
+|   Fold |   Logistic baseline |   Tuned XGBoost |   Final minus baseline |
+|-------:|--------------------:|----------------:|-----------------------:|
+|      1 |              0.7338 |          0.8107 |                 0.0769 |
+|      2 |              0.7412 |          0.8134 |                 0.0722 |
+|      3 |              0.7645 |          0.8431 |                 0.0786 |
+|      4 |              0.7105 |          0.8246 |                 0.1140 |
+|      5 |              0.7011 |          0.7750 |                 0.0739 |
+
+The selected model has **0.8133 mean validation macro-F1**, with improvement over the baseline on all five shared folds.
+
+### Same-track test evaluation
+
+Both selected pipelines are refit on all 3,740 training tracks and evaluated on the same 936 test tracks.
+
+| Model             |   macro_f1 |   accuracy |   log_loss |   test_tracks |
+|:------------------|-----------:|-----------:|-----------:|--------------:|
+| Logistic baseline |     0.7314 |     0.7404 |     0.6823 |           936 |
+| Tuned XGBoost     |     0.8146 |     0.8162 |     0.4707 |           936 |
+
+Using the saved rounded scores, test macro-F1 increases from **0.7314 to 0.8146**, approximately **8.32 percentage points**. The classifier, original features, and engineered features change together, so this difference does not isolate the contribution of the interactions.
+
+**Evaluation history matters:** This test partition has already been evaluated in earlier model revisions. These same-track scores describe the current models on that known partition; they are not a fresh independent confirmation.
+
+### Performance by genre
+
+| Model             | Genre     |   precision |   recall |   f1-score |   support |
+|:------------------|:----------|------------:|---------:|-----------:|----------:|
+| Logistic baseline | classical |      0.8988 |   0.8251 |     0.8604 |       183 |
+| Logistic baseline | hip-hop   |      0.6919 |   0.7697 |     0.7287 |       178 |
+| Logistic baseline | jazz      |      0.6909 |   0.7677 |     0.7273 |       198 |
+| Logistic baseline | metal     |      0.8233 |   0.8894 |     0.8551 |       199 |
+| Logistic baseline | pop       |      0.5630 |   0.4270 |     0.4856 |       178 |
+| Tuned XGBoost     | classical |      0.9471 |   0.8798 |     0.9122 |       183 |
+| Tuned XGBoost     | hip-hop   |      0.7701 |   0.7528 |     0.7614 |       178 |
+| Tuned XGBoost     | jazz      |      0.7972 |   0.8535 |     0.8244 |       198 |
+| Tuned XGBoost     | metal     |      0.9231 |   0.9045 |     0.9137 |       199 |
+| Tuned XGBoost     | pop       |      0.6486 |   0.6742 |     0.6612 |       178 |
 
 <div class="figure-scroll wide-figure">
 <iframe src="{{ '/assets/genre-confusions.html' | relative_url }}" title="Baseline and final model confusion matrices" width="100%" height="550" frameborder="0" loading="lazy"></iframe>
 </div>
 <p class="figure-link"><a href="{{ '/assets/genre-confusions.html' | relative_url }}">Open interactive figure</a></p>
 
-The final model has stronger diagonals, but the largest directed confusion is **pop → hip-hop (30 tracks)**, followed by hip-hop → pop (26). Row-normalized colors compare recall across class sizes, while hover shows counts. Pop's remaining errors fit the acoustic and rhythmic overlap seen in EDA.
+The largest directed confusions in the final model are **hip-hop → pop (33 tracks)** and **pop → hip-hop (32 tracks)**. The table below lists the five largest errors; plot hover shows counts and the colors show recall within each true genre.
 
-### Which characteristics distinguish the genres?
-
-<div class="figure-scroll standard-figure">
-<iframe src="{{ '/assets/feature-importance.html' | relative_url }}" title="Audio-feature reliance on validation tracks" width="100%" height="520" frameborder="0" loading="lazy"></iframe>
-</div>
-<p class="figure-link"><a href="{{ '/assets/feature-importance.html' | relative_url }}">Open interactive figure</a></p>
-
-Acousticness, danceability, and energy produce the largest validation macro-F1 decreases when shuffled. We shuffle each original input eight times in each of five held-out folds (40 decreases), recomputing downstream interactions through the full pipeline. Error bars describe fold/shuffle variation, not confidence intervals; this post-selection diagnostic can be optimistic.
-
-The model's reliance complements the EDA: classical has high acousticness and instrumentalness, metal low acousticness and high energy, and hip-hop high danceability and speechiness. Hip-hop and pop still overlap. Importance measures predictive reliance, not causal influence or whether a feature raises or lowers a genre probability. Correlated inputs can substitute for one another, and imputed tempo may expose measurement availability. Excluded crossover tracks and shared artists further limit generalization.
+| true_genre   | predicted_genre   |   tracks |
+|:-------------|:------------------|---------:|
+| hip-hop      | pop               |       33 |
+| pop          | hip-hop           |       32 |
+| pop          | jazz              |       20 |
+| jazz         | pop               |       16 |
+| classical    | jazz              |       15 |
 
 ## Fairness Analysis
 
-**Does the final classifier recognize less-popular tracks less reliably?** This is a catalog-coverage subgroup audit, not a demographic fairness assessment or a causal claim about popularity. The rule was declared before inspecting group errors: low popularity is **below the train median of 11**, and high popularity is **at least 11**. Popularity is not a model input.
+**Does the final genre classifier perform worse for low-popularity tracks (Group X) than for high-popularity tracks (Group Y)?**
 
-The train set has **1,869 low / 1,871 high** tracks; the fixed test set has **485 low / 451 high**. All five genres occur in each group. We use **macro recall**, the equal-weighted mean of five genre-specific recognition rates, because the question is whether true genres are recognized. Overall accuracy would weight genres by their different group frequencies; macro-F1 remains the model-selection metric.
+`popularity` is Spotify's existing 0–100 score, based mainly on total plays and how recently those plays occurred. Keep the grouping rule established in the Baseline Model section:
 
-| Genre     |   Low n |   High n |   Low recall |   High recall |
-|:----------|--------:|---------:|-------------:|--------------:|
-| classical |     124 |       59 |       0.9435 |        0.6780 |
-| hip-hop   |      80 |       98 |       0.9375 |        0.6735 |
-| jazz      |     153 |       45 |       0.9346 |        0.5778 |
-| metal     |      63 |      136 |       1.0000 |        0.8529 |
-| pop       |      65 |      113 |       0.8615 |        0.5752 |
+- **Group X — low popularity:** score **below 11**.
+- **Group Y — high popularity:** score **11 or above**.
 
-The smallest test genre/group contains 45 tracks (high-popularity jazz), so individual recalls can be sensitive to a few predictions. Different genre mixtures motivate equal genre weights and the stratified test.
+The cutoff **11** is the median of the **3,740 training set**, fixed before examining group errors.
+
+This is a subgroup performance assessment. Popularity is not a fitted predictor. Macro recall gives equal weight to recognition of each true genre; the audit does not establish demographic or causal fairness.
+
+**Null hypothesis (H0):** Within each true genre, the final model has the same probability of correctly classifying a track in Group X and Group Y. Observed recall differences arise from random variation under this null.
+
+**Alternative hypothesis (H1):** The final model has lower **macro recall for Group X (low popularity)** than for **Group Y (high popularity)**. This concerns the average of the five genre-specific recalls; it does not require a disadvantage in every genre.
+
+Use the one-sided test statistic **T = macro recall for Group Y − macro recall for Group X**. In terms of genre-specific recalls $r$,
+
+$$
+T = \frac{1}{5}\sum_{g=1}^{5}(r_{g,\mathrm{high}}-r_{g,\mathrm{low}}).
+$$
+
+Large positive values support H1 because they indicate worse recognition of low-popularity tracks. Negative values indicate the opposite observed disparity.
+
+For each permutation, shuffle popularity-group assignments **within each true genre**, preserving its group sizes, and recompute T. Keep each track's true label and final prediction paired and fixed, so its correctness does not change. This generates a reference distribution under the stated within-genre null while retaining the groups' genre composition. The fitted model is never retrained or modified during this test.
+
+Use **10,000 permutations, seed 80, and significance level alpha = 0.05**. Count upper-tail ties with a $10^{-12}$ numerical tolerance and use the corrected Monte Carlo p-value
+
+$$
+p = \frac{1 + \#\{T_{\mathrm{perm}} \geq T_{\mathrm{observed}}\}}{10{,}001}.
+$$
+
+| Genre      |   Train: low popularity |   Train: high popularity |   Test: low popularity |   Test: high popularity |
+|:-----------|------------------------:|-------------------------:|-----------------------:|------------------------:|
+| classical  |                     464 |                      269 |                    124 |                      59 |
+| hip-hop    |                     338 |                      373 |                     80 |                      98 |
+| jazz       |                     569 |                      222 |                    153 |                      45 |
+| metal      |                     232 |                      561 |                     63 |                     136 |
+| pop        |                     266 |                      446 |                     65 |                     113 |
+| All genres |                    1869 |                     1871 |                    485 |                     451 |
+
+The cutoff of **11** gives **1,869 low / 1,871 high** train tracks and **485 low / 451 high** test tracks. All five genres occur in both groups. Test genre/group sizes range from **45 to 153**; high-popularity jazz is smallest, so one prediction changes its recall by 2.22 percentage points.
+
+The groups have different genre mixtures. Equal genre weights and within-genre shuffling account for this composition.
+
+| Genre     |   low_tracks |   high_tracks |   low_correct |   high_correct |   low_recall |   high_recall |   high_minus_low |
+|:----------|-------------:|--------------:|--------------:|---------------:|-------------:|--------------:|-----------------:|
+| classical |          124 |            59 |           118 |             43 |       0.9516 |        0.7288 |          -0.2228 |
+| hip-hop   |           80 |            98 |            74 |             60 |       0.9250 |        0.6122 |          -0.3128 |
+| jazz      |          153 |            45 |           143 |             26 |       0.9346 |        0.5778 |          -0.3569 |
+| metal     |           63 |           136 |            63 |            117 |       1.0000 |        0.8603 |          -0.1397 |
+| pop       |           65 |           113 |            55 |             65 |       0.8462 |        0.5752 |          -0.2709 |
+
+| Popularity group   |   test_tracks |   correct_predictions |   macro_recall |
+|:-------------------|--------------:|----------------------:|---------------:|
+| Low popularity     |           485 |                   453 |         0.9315 |
+| High popularity    |           451 |                   311 |         0.6709 |
 
 <div class="figure-scroll standard-figure">
 <iframe src="{{ '/assets/popularity-recall.html' | relative_url }}" title="Recall by popularity group" width="100%" height="490" frameborder="0" loading="lazy"></iframe>
 </div>
 <p class="figure-link"><a href="{{ '/assets/popularity-recall.html' | relative_url }}">Open interactive figure</a></p>
 
-Low-popularity macro recall is **0.935445**, compared with **0.671475** for high popularity. The high-minus-low difference is **−0.263970**, or **−26.40 percentage points**. Low-popularity recall is higher in every genre; jazz has the largest descriptive gap (143/153 versus 26/45 correct). These are descriptive subgroup comparisons, not separate per-genre significance tests.
+Low-popularity macro recall is **0.931481 (93.15%)**; high-popularity macro recall is **0.670870 (67.09%)**. The high-minus-low gap is **−0.260611 (−26.06 percentage points)**. Correct counts are **453/485 low** and **311/451 high**; macro recall averages genre-specific rates rather than these overall fractions.
 
-### Fixed-prediction permutation test
-
-**H0:** Within each true genre, correctness is unrelated to popularity group, with equal recognition probability. **H1:** Average per-genre recall is lower for low-popularity tracks. The one-sided statistic is **high-group macro recall minus low-group macro recall**, so large positive values favor H1.
-
-We keep the final model, predictions, true labels, and correctness fixed. We shuffle only popularity-group assignments **within each true genre**, preserving every genre/group count and each genre's correct-prediction count. We neither refit nor call prediction during this test. The predeclared design uses **10,000 permutations, seed 808, alpha 0.05**, inclusive ties, and **p = (1 + number of permuted gaps ≥ observed gap) / 10,001**.
+Low-popularity recall is higher in **all five genres**. Jazz has the largest gap: **143/153 (93.46%) low** versus **26/45 (57.78%) high**, or **−35.69 points**. Plot hover shows group sizes. These per-genre comparisons are descriptive, not separate tests.
 
 <div class="figure-scroll standard-figure">
 <iframe src="{{ '/assets/fairness-null.html' | relative_url }}" title="Fairness permutation null distribution" width="100%" height="480" frameborder="0" loading="lazy"></iframe>
 </div>
 <p class="figure-link"><a href="{{ '/assets/fairness-null.html' | relative_url }}">Open interactive figure</a></p>
 
-The observed gap is **−0.263970**, while the null distribution is centered near zero. All 10,000 simulated gaps are at least as large as observed, giving **upper-tail p = 1.000000**. At alpha 0.05 we do not reject in favor of the declared low-popularity disadvantage.
+The observed **T = −0.260611** corresponds to **93.15% macro recall for Group X (low popularity)** and **67.09% for Group Y (high popularity)**. The negative high-minus-low difference means the low-popularity group performed better by **26.06 percentage points**, opposite to the declared alternative.
 
-This p-value does **not** show equal recognition rates or establish fairness: the observed disparity is substantial and points in the opposite direction. High-popularity tracks are descriptively harder for this model. We retain the declared direction rather than reverse the test after seeing the results; a confirmatory test of that opposite disadvantage would require a separately declared design and independent data.
+The permutation null distribution is centered near zero. All **10,000 permuted statistics** are at least as large as the observed negative statistic, giving the upper-tail **p = (10,000 + 1)/(10,000 + 1) = 1.000000**.
 
-Within-genre permutation assumes exchangeability under the null, but artist, recording style, and measurement availability can differ within a genre. Unique track IDs do not remove artist dependence. Small subgroup denominators, the previously evaluated test sample, nonrandom source collection, and excluded crossover labels limit interpretation. The audit changes no model, predictor, threshold, or test membership, and establishes neither causal popularity effects nor performance on all Spotify genres.
+At **alpha = 0.05**, we **do not reject H0 in favor of the declared alternative**: this test provides no evidence that the final model recognizes low-popularity tracks less reliably. **This does not establish equal performance or show that the model is fair.**
 
----
-
-*By Shenghao Xue. Analysis uses the adapted Spotify dataset; all reported tests, diagnostics, and model comparisons follow the fixed five-genre cohort described above.*
+Shared artists, nonrandom source collection, excluded crossover labels, and the previously evaluated test sample limit interpretation. These results concern the five selected genres in this dataset.
