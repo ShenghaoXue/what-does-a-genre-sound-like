@@ -24,9 +24,9 @@ Acousticness, rhythm, and intensity carry a recognizable genre signature, but th
 
 **Which audio characteristics distinguish classical, hip-hop, jazz, metal, and pop, and how accurately can those characteristics classify an unseen track?** Understanding both separation and overlap can help organize music catalogs and show what genre labels capture about a recording.
 
-These five genres meet the assignment's at-least-five-genres requirement and offer contrasts in instrumentation, rhythm, vocal content, and production. Those associations motivate investigation rather than define every song. We keep the exact five labels separate: combining hip-hop with pop would erase a distinction of interest, while the acoustic instrumentation shared by classical and jazz does not make them the same musical tradition. We do not split genres because the selected data lack consistent subgenre labels. Excluding individual tracks with ambiguous selected labels is a separate cleaning decision, not a merger of genres.
+These five genres offer contrasts in instrumentation, rhythm, vocal content, and production. Those associations motivate investigation rather than define every song. We keep the exact five labels separate: combining hip-hop with pop would erase a distinction of interest, while the acoustic instrumentation shared by classical and jazz does not make them the same musical tradition. We do not split genres because the selected data lack consistent subgenre labels. Excluding individual tracks with ambiguous selected labels is a separate cleaning decision, not a merger of genres.
 
-The [course-adapted Spotify dataset](https://dsc80.com/proj04/project4-music/) derives from Spotify Web API data and a Kaggle collection, with assignment modifications. The file downloaded on November 19, 2026 contains **114,000 records, 22 columns, and 89,741 distinct track IDs**, spanning 114 genre labels. Our five labels contain **5,000 records representing 4,795 IDs**. Cleaning yields **4,676 unique tracks**: 916 classical, 889 hip-hop, 989 jazz, 992 metal, and 890 pop. Exploration and statistical tests use **3,740 train tracks**; the other **936 tracks** form the fixed test partition.
+The [adapted Spotify dataset](https://dsc80.com/proj04/project4-music/) derives from Spotify Web API data and a Kaggle collection, with additional modifications. The file downloaded on November 19, 2026 contains **114,000 records, 22 columns, and 89,741 distinct track IDs**, spanning 114 genre labels. Our five labels contain **5,000 records representing 4,795 IDs**. Cleaning yields **4,676 unique tracks**: 916 classical, 889 hip-hop, 989 jazz, 992 metal, and 890 pop. Exploration and statistical tests use **3,740 train tracks**; the other **936 tracks** form the fixed test partition.
 
 A source row is a genre-labeled record, not necessarily a distinct recording. The source has exactly 1,000 records per genre and is not documented as a random Spotify sample. Our conclusions concern tracks with an unambiguous label among the selected five in this dataset; a retained track can still have labels outside that selection. Excluding crossover tracks can make classification easier. Unique tracks may share artists, so unseen-track performance is not unseen-artist performance.
 
@@ -161,7 +161,7 @@ We count ties as extreme and use **p = (extreme count + 1) / 10,001**, then appl
 
 All seven tempo comparisons show evidence of association after adjustment. Missing-tempo tracks have lower mean energy and popularity and higher mean acousticness. The liveness difference is only 0.019129 on a 0–1 scale, illustrating why a small p-value should not be confused with a large difference. The nonsignificant time-signature comparison is based on one missing track: its discrete null makes a large TVD unsurprising, with very low power.
 
-**Unresolved course criterion:** None of the reported tempo comparisons supplies the required same-column example without evidence of dependency. The nonsignificant time-signature result cannot replace it. No staff exception has been received; we stopped under the declared rules rather than searching until a preferred p-value appeared. This limitation is disclosed, not counted as satisfying the criterion.
+**Missingness limitation:** None of the reported tempo comparisons supplies an example without evidence of dependency. The nonsignificant time-signature result cannot establish independence for tempo. We stopped under the declared rules rather than searching until a preferred p-value appeared.
 
 ### Missingness mechanisms
 
@@ -173,7 +173,7 @@ All seven tempo comparisons show evidence of association after adjustment. Missi
 | `album_name`: one source-only null | Mechanism undetermined | The same excluded record is missing this field; no selected-cohort permutation comparison is estimable. No MCAR/MAR/NMAR finding follows. |
 | `track_name`: one source-only null | Mechanism undetermined | The same excluded record is missing this field; no selected-cohort permutation comparison is estimable. No MCAR/MAR/NMAR finding follows. |
 
-Each source-only metadata null is 1 / 114,000 rows (about 0.000877%). We audited these columns before excluding unused predictors. Source-processing or course modifications may also explain missingness; the CSV alone does not identify the mechanism. Extraction confidence, API error logs, collection batches, original metadata, course modification records, and independent repeated tempo/meter estimates could expose observed causes and make a MAR account more credible.
+Each source-only metadata null is 1 / 114,000 rows (about 0.000877%). We audited these columns before excluding unused predictors. Source-processing or dataset modifications may also explain missingness; the CSV alone does not identify the mechanism. Extraction confidence, API error logs, collection batches, original metadata, dataset modification records, and independent repeated tempo/meter estimates could expose observed causes and make a MAR account more credible.
 
 The tests assume exchangeability across tracks under their nulls. Shared artists can violate this assumption; numerical mean tests also do not detect every distributional difference. No nonsignificant result proves independence, and no permutation test proves MCAR, MAR, or NMAR.
 
@@ -200,7 +200,7 @@ The test does not identify significant pairs; we performed no post-hoc pairwise 
 
 We predict **`track_genre` in five-class, single-label classification**. Genre is the response because recognizing it from audio descriptors directly tests whether these characteristics distinguish the chosen categories. A prediction is made after extracting a track's audio descriptors and before knowing its selected genre; this is not a raw-waveform model.
 
-The primary metric is **macro-F1**: compute precision/recall-based F1 separately for each of the five genres, then average them equally. This rewards both recognition and correct labeling for every genre. Accuracy can conceal a weak class, and weighted-F1 gives more influence to frequent genres. Even with fairly balanced classes, equal genre weighting matches our question. Accuracy and per-genre metrics provide additional context; comparison is against this project's own baseline on the same five genres, not classmates' different genre selections.
+The primary metric is **macro-F1**: compute precision/recall-based F1 separately for each of the five genres, then average them equally. This rewards both recognition and correct labeling for every genre. Accuracy can conceal a weak class, and weighted-F1 gives more influence to frequent genres. Even with fairly balanced classes, equal genre weighting matches our question. Accuracy and per-genre metrics provide additional context; comparison is against this project's own baseline on the same five genres.
 
 Both models use the same recorded 3,740 train / 936 test partition, with no track ID overlap. Model development uses **five shuffled stratified train folds, seed 80**. Imputation, scaling, feature engineering, and estimation are fitted within each fold's complete pipeline. After selection, each pipeline is refit on all train tracks only. No imputation uses the true genre. This tests unseen tracks, which can share artists with training tracks.
 
@@ -284,7 +284,7 @@ Both frozen pipelines were refit on all 3,740 train tracks and scored on the ide
 | Tuned XGBoost | 0.807256 | 0.818151 | 0.8194 |
 | Final minus baseline | +0.233269 | **+0.268372** | +0.2479 |
 
-The final model improves macro-F1 by **26.84 percentage points** on this sample. This observed gain satisfies the improvement criterion; it is not a statistical significance test or a guarantee for future music. Richer features and the classifier both changed, so the full gain cannot be credited to the two engineered terms alone.
+The final model improves macro-F1 by **26.84 percentage points** on this sample. This observed gain is not a statistical significance test or a guarantee for future music. Richer features and the classifier both changed, so the full gain cannot be credited to the two engineered terms alone.
 
 **Evaluation history matters:** The original test partition had already been evaluated before a November 26 user-requested Optuna-code revision. That revision made trial suggestions explicit and expanded tree count from coarse steps to every integer in the same bounds. All revised choices and selection still used train folds only, with no test-driven choice between winners. Nevertheless, the current same-ID test scores are descriptive reuse of a known partition, **not a fresh independent confirmation**. No additional tuning followed them.
 
@@ -358,4 +358,4 @@ Within-genre permutation assumes exchangeability under the null, but artist, rec
 
 ---
 
-*Project by Shenghao Xue for DSC 80 at UC San Diego. Analysis uses the course-adapted Spotify dataset; all reported tests, diagnostics, and model comparisons follow the fixed five-genre cohort described above.*
+*By Shenghao Xue. Analysis uses the adapted Spotify dataset; all reported tests, diagnostics, and model comparisons follow the fixed five-genre cohort described above.*
