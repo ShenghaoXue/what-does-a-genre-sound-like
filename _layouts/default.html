@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="{{ site.lang | default: 'en-US' }}">
+  <head>
+    <meta charset="UTF-8">
+    {% seo %}
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#000000">
+    <meta name="color-scheme" content="dark">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Manrope:wght@600;700;800&amp;display=swap">
+    <link rel="stylesheet" href="{{ '/assets/css/style.css?v=' | append: site.github.build_revision | relative_url }}">
+    {% include head-custom.html %}
+  </head>
+  <body>
+    <a id="skip-to-content" href="#content">Skip to the content.</a>
+    <header class="page-header">
+      <div class="report-header-inner">
+        <div class="report-eyebrow"><span>Spotify Audio Analysis</span><span>DSC 80 / Final Project</span></div>
+        <h1 class="project-name">{{ site.title | escape }}</h1>
+        <p class="project-tagline">By {{ site.author | escape }}</p>
+        <ul class="report-genres" aria-label="Five selected music genres">
+          <li>Classical</li><li>Hip-hop</li><li>Jazz</li><li>Metal</li><li>Pop</li>
+        </ul>
+      </div>
+    </header>
+    <main id="content" class="main-content">
+      {{ content }}
+      <footer class="site-footer">
+        <span class="site-footer-owner">{{ site.title | escape }} · {{ site.author | escape }}</span>
+        <span class="site-footer-credits">DSC 80 at UCSD · <a href="https://github.com/{{ site.repository }}">View on GitHub</a></span>
+      </footer>
+    </main>
+  </body>
+</html>
