@@ -26,7 +26,7 @@ Acousticness, rhythm, and intensity carry a recognizable genre signature, but th
 
 These five genres offer contrasts in instrumentation, rhythm, vocal content, and production. Those associations motivate investigation rather than define every song. We keep the exact five labels separate. Hip-hop and pop can overlap in vocals and dance rhythms, but merging them would erase the distinction we want to investigate. Classical and jazz can share acoustic instrumentation while differing in musical traditions and performance practices, so shared descriptors do not justify combining their labels. We do not split any genre into subgenres: the selected table provides no consistent subgenre labels to support such a change. Removing tracks with conflicting selected labels is an observation-cleaning rule, distinct from merging or splitting the genre classes.
 
-The [adapted Spotify dataset](https://dsc80.com/proj04/project4-music/) derives from Spotify Web API data and a Kaggle collection, with additional modifications. The file downloaded on November 19, 2026 contains **114,000 records, 22 columns, and 89,741 distinct track IDs**, spanning 114 genre labels. Our five labels contain **5,000 records representing 4,795 IDs**. Cleaning yields **4,676 unique tracks**: 916 classical, 889 hip-hop, 989 jazz, 992 metal, and 890 pop. Exploration and statistical tests use **3,740 train tracks**; the other **936 tracks** form the fixed test partition.
+The [adapted Spotify dataset](https://dsc80.com/proj04/project4-music/) derives from Spotify Web API data and a Kaggle collection, with additional modifications. The file downloaded on November 19, 2026 contains **114,000 records, 22 columns, and 89,741 distinct track IDs**, spanning 114 genre labels. Our five labels contain **5,000 records representing 4,795 IDs**. Cleaning yields **4,676 unique tracks**: 916 classical, 889 hip-hop, 989 jazz, 992 metal, and 890 pop. EDA uses all **4,676 cleaned tracks**. After EDA, the fixed split assigns **3,740 train tracks** to statistical tests and model development and **936 test tracks** to evaluation.
 
 A source row is a genre-labeled record, not necessarily a distinct recording. The source has exactly 1,000 records per genre and is not documented as a random Spotify sample. Our conclusions concern tracks with an unambiguous label among the selected five in this dataset; a retained track can still have labels outside that selection. Excluding crossover tracks can make classification easier. Unique tracks may share artists, so unseen-track performance is not unseen-artist performance.
 
@@ -60,7 +60,7 @@ The remaining 4,762 rows represent 4,676 tracks. All observed audio values and l
 | Five selected genres | 5,000 records | 4,795 distinct track IDs |
 | Remove ambiguous selected labels | 4,762 records | Exclude 119 IDs / 238 rows |
 | Reconcile duplicates | 4,676 tracks | Collapse 86 repeated records |
-| Fixed train partition | 3,740 tracks | Used for exploration and model development |
+| Fixed train partition | 3,740 tracks | Statistical tests and model development after EDA |
 | Fixed test partition | 936 tracks | Same IDs for both model evaluations |
 
 Zero beats per minute and zero beats per measure are not usable tempo or meter measurements. Both occur on one jazz track; we convert them to missing. There are no `key == -1` sentinels in this cohort. Legitimate zeros in the bounded descriptors remain unchanged, including zero instrumentalness. The resulting cohort has **1,021 missing tempos and one missing time signature**. We retain the raw data and metadata audit view and do not impute values for EDA.
@@ -71,19 +71,19 @@ IDs and genres are text, with exact matching; the nine audio descriptors already
 
 We leave unused release-date strings in their varying original precision and unused semicolon-separated artist strings unparsed. We do **not join `artists.csv`**: the audio-only question needs neither identity nor artist genre tags, names need not be unique matching keys, and no join is needed to measure the predictors. Thus no unmatched-join policy or join-induced row multiplication enters this cohort. This also avoids using artist genres to reveal the target label.
 
-After deterministic cleaning, we reserve 20% of unique track IDs with stratification and **seed 80**, recording their membership and order. Full-cohort counts describe cleaning; all feature summaries and EDA plots below use only the train partition.
+All feature summaries and EDA plots below use the full cleaned cohort of **4,676 tracks**, before the train/test split.
 
 ### A view of the cleaned data
 
-These are the first five train records, with a readable subset of the cleaned columns. Missing tempo remains missing at this stage.
+These are the first five cleaned records, with a readable subset of the cleaned columns. Missing tempo remains missing at this stage.
 
-|   Row | Genre   |   Energy |   Acousticness |   Danceability | Tempo (BPM)   |
-|------:|:--------|---------:|---------------:|---------------:|:--------------|
-|     0 | metal   |    0.946 |          0.000 |          0.468 | 81.961        |
-|     1 | jazz    |    0.210 |          0.920 |          0.320 | —             |
-|     2 | jazz    |    0.332 |          0.787 |          0.484 | —             |
-|     3 | jazz    |    0.429 |          0.457 |          0.632 | 143.174       |
-|     4 | hip-hop |    0.636 |          0.467 |          0.348 | 73.416        |
+|   Row | Genre     |   Energy |   Acousticness |   Danceability | Tempo (BPM)   |
+|------:|:----------|---------:|---------------:|---------------:|:--------------|
+|     0 | classical |    0.268 |          0.593 |          0.643 | —             |
+|     1 | classical |    0.638 |          0.581 |          0.608 | 140.109       |
+|     2 | classical |    0.308 |          0.581 |          0.583 | 118.226       |
+|     3 | classical |    0.268 |          0.593 |          0.643 | —             |
+|     4 | classical |    0.562 |          0.584 |          0.642 | 149.82        |
 
 ### Distributions and genre contrasts
 
@@ -94,7 +94,7 @@ Hover over plots for values and use the Plotly controls to zoom. On narrow scree
 </div>
 <p class="figure-link"><a href="{{ '/assets/energy-distribution.html' | relative_url }}">Open interactive figure</a></p>
 
-Energy spans almost the full scale: 866 train tracks exceed 0.8, compared with 666 at or below 0.2. This pooled distribution mixes quiet and intense recordings, so genre-specific comparisons help explain its spread.
+Energy spans almost the full scale: 1,076 tracks exceed 0.8, compared with 842 at or below 0.2. This pooled distribution mixes quiet and intense recordings, so genre-specific comparisons help explain its spread.
 
 <div class="figure-scroll standard-figure">
 <iframe src="{{ '/assets/acousticness-distribution.html' | relative_url }}" title="Acousticness distribution" width="100%" height="460" frameborder="0" loading="lazy"></iframe>
@@ -108,26 +108,28 @@ Acousticness is concentrated near the low and high ends, with fewer tracks in th
 </div>
 <p class="figure-link"><a href="{{ '/assets/acousticness-by-genre.html' | relative_url }}">Open interactive figure</a></p>
 
-Classical has median acousticness 0.975, versus 0.00275 for metal; jazz is also relatively acoustic at 0.785. Hip-hop and pop overlap, and genre tails show why acousticness alone cannot classify every track correctly.
+Classical has median acousticness 0.973, versus 0.00316 for metal; jazz is also relatively acoustic at 0.787. Hip-hop and pop overlap, and genre tails show why acousticness alone cannot classify every track correctly.
 
 <div class="figure-scroll standard-figure">
 <iframe src="{{ '/assets/energy-by-genre.html' | relative_url }}" title="Energy by genre" width="100%" height="490" frameborder="0" loading="lazy"></iframe>
 </div>
 <p class="figure-link"><a href="{{ '/assets/energy-by-genre.html' | relative_url }}">Open interactive figure</a></p>
 
-Metal has the highest median energy (0.898) and classical the lowest (0.144), while jazz, hip-hop, and pop overlap. Three classical train tracks exceed 0.8 energy; unusual observations remain in the analysis rather than being removed for contradicting a typical genre profile.
+Metal has the highest median energy (0.890) and classical the lowest (0.142), while jazz, hip-hop, and pop overlap. Four classical tracks exceed 0.8 energy; unusual observations remain in the analysis rather than being removed for contradicting a typical genre profile.
 
 Boxes show medians and the middle 50%; whiskers extend to observations within 1.5 interquartile ranges, and points beyond them are not automatically data errors. The grouped table provides complementary centers for additional descriptors; values below are rounded to three decimals.
 
-| Genre     |   Train tracks |   Energy median |   Acousticness median |   Danceability median |   Instrumentalness median |
-|:----------|---------------:|----------------:|----------------------:|----------------------:|--------------------------:|
-| classical |            733 |           0.144 |                 0.975 |                 0.383 |                     0.862 |
-| hip-hop   |            711 |           0.703 |                 0.126 |                 0.756 |                     0.000 |
-| jazz      |            791 |           0.332 |                 0.785 |                 0.499 |                     0.000 |
-| metal     |            793 |           0.898 |                 0.003 |                 0.467 |                     0.000 |
-| pop       |            712 |           0.616 |                 0.300 |                 0.628 |                     0.000 |
+| Genre     |   Tracks |   Energy median |   Acousticness median |   Danceability median |   Instrumentalness median |
+|:----------|---------:|----------------:|----------------------:|----------------------:|--------------------------:|
+| classical |      916 |           0.142 |                 0.973 |                 0.377 |                     0.862 |
+| hip-hop   |      889 |           0.700 |                 0.121 |                 0.757 |                     0.000 |
+| jazz      |      989 |           0.332 |                 0.787 |                 0.499 |                     0.000 |
+| metal     |      992 |           0.890 |                 0.003 |                 0.472 |                     0.000 |
+| pop       |      890 |           0.616 |                 0.300 |                 0.629 |                     0.000 |
 
-Hip-hop has the highest median danceability (0.756), while classical has much higher median instrumentalness (0.862). The notebook's broader grouped summary also shows hip-hop's highest median speechiness (0.0948) and classical's lowest median loudness (−20.513 dB). These contrasts suggest that rhythm, vocals, and production could complement acousticness and energy. Observed-tempo summaries exclude 809 missing train values, and these descriptive patterns do not establish causal effects.
+Hip-hop has the highest median danceability (0.757), while classical has much higher median instrumentalness (0.8625). The notebook's broader grouped summary also shows hip-hop's highest median speechiness (0.0948) and classical's lowest median loudness (−20.538 dB). These contrasts suggest that rhythm, vocals, and production could complement acousticness and energy. Observed-tempo summaries exclude 1,021 missing values, and these descriptive patterns do not establish causal effects.
+
+After EDA, we reserve 20% of unique track IDs with stratification and **seed 80**, recording their membership and order.
 
 ## Assessment of Missingness
 
@@ -183,7 +185,7 @@ The tests assume exchangeability across tracks under their nulls. Shared artists
 
 We use the **ANOVA F statistic**, the ratio of between-genre to within-genre mean squares. It compares mean separation with within-genre variation and is especially sensitive to mean differences, rather than every possible distributional change. We permute genre labels among the 3,740 unique train tracks, preserving genre sizes and acousticness values. The reference is this permutation distribution, not a parametric F distribution.
 
-The design specifies **10,000 permutations, seed 804, and alpha 0.05**. This conventional threshold balances sensitivity and false positives under the null assumptions and was fixed before computing the result. The question was proposed in the plan and its pattern was already seen in train EDA, so the test is an exploratory train-cohort investigation rather than independent confirmation.
+The design specifies **10,000 permutations, seed 804, and alpha 0.05**. This conventional threshold balances sensitivity and false positives under the null assumptions and was fixed before computing the result. The question was proposed in the plan and its pattern was already seen in full-cohort EDA, so the test is an exploratory train-cohort investigation rather than independent confirmation.
 
 | Quantity | Result |
 | --- | ---: |
