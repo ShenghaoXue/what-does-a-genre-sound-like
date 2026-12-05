@@ -9,11 +9,11 @@ permalink: /
 <a href="#introduction">Introduction</a>
 <a href="#data-cleaning-and-exploratory-data-analysis">Cleaning &amp; EDA</a>
 <a href="#assessment-of-missingness">Missingness</a>
-<a href="#hypothesis-testing">Hypothesis test</a>
+<a href="#hypothesis-testing">Hypothesis Testing</a>
 <a href="#framing-a-prediction-problem">Prediction</a>
 <a href="#baseline-model">Baseline</a>
-<a href="#final-model">Final model</a>
-<a href="#fairness-analysis">Fairness</a>
+<a href="#final-model">Final Model</a>
+<a href="#fairness-analysis">Fairness Analysis</a>
 </nav>
 
 ## Introduction
