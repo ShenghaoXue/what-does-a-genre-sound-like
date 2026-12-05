@@ -145,11 +145,6 @@ summary:focus-visible,
   font-size: 1rem;
 }
 
-.main-content > p,
-.main-content > ul,
-.main-content > ol,
-.main-content details > p { max-width: 78ch; }
-
 .main-content strong { color: var(--report-heading); }
 
 .main-content h1,
@@ -182,7 +177,6 @@ summary:focus-visible,
 }
 
 .report-lede p {
-  max-width: 78ch;
   margin: 0;
 }
 
