@@ -3,7 +3,7 @@ layout: default
 permalink: /
 ---
 
-# What Does a Genre Sound Like?
+# The Shape of Sound: What Audio Features Reveal About Music Genres
 
 <div class="report-lede" markdown="1">
 Acousticness, rhythm, and intensity carry a recognizable genre signature, but the boundaries overlap. Across five selected genres, an audio-descriptor classifier reached **0.8182 macro-F1**, compared with **0.5498** for a two-feature baseline on the same 936 test tracks. The analysis below explains those patterns, the data cleaning behind them, and the limits of that comparison.
